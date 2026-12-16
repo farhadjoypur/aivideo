@@ -1,0 +1,10 @@
+# শেয়ার্ড হোস্টিংয়ে Document Root "public"-এ দেওয়া না গেলে সব অনুরোধ সেখানে যায়।
+# তাই .env বা অন্য ফাইল বাইরে থেকে খোলা যায় না।
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

@@ -1,0 +1,2 @@
+<label class="f">প্রথম কমেন্ট<small>পোস্ট হওয়ার পর নিজেই কমেন্ট হবে। লিংক এখানে দিন। ফাঁকা রাখলে চ্যানেলের নিজস্ব কমেন্ট যাবে, যদি দেওয়া থাকে।</small><textarea name="first_comment" maxlength="5000" style="min-height:4.5rem" placeholder="বিস্তারিত: https://example.com">{{ old('first_comment', $comment ?? '') }}</textarea></label>
+<label class="check"><input type="checkbox" name="move_links" value="1" @checked(old('_token') ? old('move_links') : true)> Facebook-এর লেখায় লিংক থাকলে সেটি প্রথম কমেন্টে সরিয়ে দিন</label>

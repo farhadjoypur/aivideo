@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ইসলামিক শর্টস</title>
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #10201c; color: #e8f3f0; font-family: 'Segoe UI', 'Nirmala UI', sans-serif; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 16px; background: #0b1714; }
+    select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #2c4a43; background: #17302a; color: #e8f3f0; cursor: pointer; }
+    button.main { background: #16a085; border-color: #16a085; font-weight: 700; }
+    #msg { font-size: 14px; color: #9fc4bb; }
+    .stage { display: flex; justify-content: center; padding: 16px; }
+    canvas { max-width: 100%; max-height: calc(100vh - 110px); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); background: #fff; }
+    body.bare { background: #fff; } body.bare .bar { display: none; } body.bare .stage { padding: 0; display: block; } body.bare canvas { max-width: none; max-height: none; border-radius: 0; box-shadow: none; display: block; }
+</style>
+</head>
+<body>
+<div class="bar">
+    <b>ইসলামিক শর্টস</b>
+    <select id="vid"></select>
+    <button id="play">⏸ থামান</button>
+    <button id="restart">↺ শুরু থেকে</button>
+    <button id="sound">🔊 শব্দসহ চালান</button>
+    <button id="render" class="main">⬇ MP4 বানান</button>
+    <span id="msg"></span>
+</div>
+<div class="stage"><canvas id="cv"></canvas></div>
+
+<script src="engine.js"></script>
+<script src="kit.js"></script>
+<script src="people.js"></script>
+<script src="world.js"></script>
+<script src="tpl.js"></script>
+<script src="videos-1.js"></script>
+<script src="videos-2.js"></script>
+<script src="nasheed.js"></script>
+<script src="sound.js"></script>
+<script>
+(async () => {
+    const W = 1080, H = 1920, FPS = 30;
+    const q = new URLSearchParams(location.search);
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    const $ = id => document.getElementById(id), msg = s => { $('msg').textContent = s; };
+    const ids = Object.keys(DB.VIDEOS).map(Number).sort((a, b) => a - b);
+    ids.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = id + ' – ' + DB.VIDEOS[id].name; $('vid').appendChild(o); });
+    await DB.loadImages([...new Set(ids.flatMap(id => DB.VIDEOS[id].images || []))]);
+    await document.fonts.ready;
+    const fileName = id => `islamic-${String(id).padStart(2, '0')}-${DB.VIDEOS[id].slug}.mp4`;
+
+    // ---- storyboard: many frames of one video in a grid (?sheet=1,2,3&v=1&cols=5&q=.25) ----
+    if (q.get('sheet')) {
+        document.body.classList.add('bare');
+        const id = +q.get('v') || ids[0], times = q.get('sheet') === 'auto' ? Array.from({ length: Math.floor(DB.VIDEOS[id].duration / 1.4) }, (_, k) => .9 + k * 1.4) : q.get('sheet').split(',').map(Number), cols = +q.get('cols') || times.length, sc = +q.get('q') || .25;
+        const fw = Math.round(W * sc), fh = Math.round(H * sc), rows = Math.ceil(times.length / cols);
+        cv.width = fw * cols; cv.height = fh * rows;
+        const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const tc = tmp.getContext('2d');
+        times.forEach((t, i) => { tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, W, H); DB.frame(tc, W, H, id, t); ctx.drawImage(tmp, (i % cols) * fw, Math.floor(i / cols) * fh, fw, fh); });
+        if (q.get('save')) {
+            const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85));
+            await fetch('/save?name=' + encodeURIComponent(q.get('save')), { method: 'POST', body: blob });
+        }
+        document.title = 'READY';
+        return;
+    }
+    // ---- one frame as a PNG (cover picture): ?cover=12.5&v=1 ----
+    if (q.get('cover')) {
+        document.body.classList.add('bare');
+        const id = +q.get('v') || ids[0]; cv.width = W; cv.height = H;
+        DB.frame(ctx, W, H, id, +q.get('cover'));
+        const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92));
+        await fetch('/save?name=' + encodeURIComponent(`cover-${id}.jpg`), { method: 'POST', body: blob });
+        document.title = 'DONE';
+        return;
+    }
+
+    const breathe = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
+    async function renderMp4(id, onProgress) {
+        const total = Math.round(DB.VIDEOS[id].duration * FPS);
+        const { Muxer, ArrayBufferTarget } = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5/build/mp4-muxer.mjs');
+        const song = q.get('music') === '0' ? null : await DB.soundtrack(id);
+        let aConf = null;
+        if (song && 'AudioEncoder' in window) {
+            for (const [codec, mux] of [['mp4a.40.2', 'aac'], ['opus', 'opus']]) {
+                const c = { codec, sampleRate: song.sampleRate, numberOfChannels: 2, bitrate: 160000 };
+                if ((await AudioEncoder.isConfigSupported(c)).supported) { aConf = { c, mux }; break; }
+            }
+        }
+        const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS },
+            ...(aConf ? { audio: { codec: aConf.mux, sampleRate: song.sampleRate, numberOfChannels: 2 } } : {}), fastStart: 'in-memory' });
+        let failed = null;
+        const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failed = e; } });
+        const base = { width: W, height: H, bitrate: 10_000_000, framerate: FPS, latencyMode: 'quality' };
+        const tries = [{ ...base, codec: 'avc1.640032', hardwareAcceleration: 'prefer-software' }, { ...base, codec: 'avc1.4d0032', hardwareAcceleration: 'prefer-software' }, { ...base, codec: 'avc1.640032' }];
+        let config = null;
+        for (const c of tries) { if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; } }
+        if (!config) throw new Error('This browser cannot encode H.264 at ' + W + 'x' + H);
+        enc.configure(config);
+        const work = document.createElement('canvas'); work.width = W; work.height = H; const wc = work.getContext('2d');
+        for (let i = 0; i < total; i++) {
+            if (failed) throw failed;
+            wc.setTransform(1, 0, 0, 1, 0, 0); wc.clearRect(0, 0, W, H);
+            DB.frame(wc, W, H, id, i / FPS);
+            const frame = new VideoFrame(work, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+            enc.encode(frame, { keyFrame: i % (FPS * 2) === 0 }); frame.close();
+            while (enc.encodeQueueSize > 6) await breathe();
+            if (i % 15 === 0) { onProgress && onProgress(i / total); await breathe(); }
+        }
+        await enc.flush();
+        if (aConf) {
+            const aenc = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: e => { failed = e; } });
+            aenc.configure(aConf.c);
+            const n = Math.min(song.length, Math.round(DB.VIDEOS[id].duration * song.sampleRate)), l = song.getChannelData(0), r = song.getChannelData(1), step = 4800;
+            for (let o = 0; o < n; o += step) {
+                const len = Math.min(step, n - o), data = new Float32Array(len * 2);
+                data.set(l.subarray(o, o + len), 0); data.set(r.subarray(o, o + len), len);
+                const ad = new AudioData({ format: 'f32-planar', sampleRate: song.sampleRate, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round(o * 1e6 / song.sampleRate), data });
+                aenc.encode(ad); ad.close();
+            }
+            await aenc.flush();
+            if (failed) throw failed;
+        }
+        muxer.finalize();
+        return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+    }
+
+    // ---- automatic mode (make.php): ?auto=1&v=1 ----
+    if (q.get('auto')) {
+        document.body.classList.add('bare');
+        const id = +q.get('v') || ids[0];
+        try {
+            const blob = await renderMp4(id);
+            const r = await fetch('/save?name=' + encodeURIComponent(fileName(id)), { method: 'POST', body: blob });
+            document.title = r.ok ? 'DONE' : 'SAVE FAILED';
+        } catch (e) {
+            document.title = 'ERROR';
+            await fetch('/save?name=error-' + id + '.txt', { method: 'POST', body: String(e && e.stack || e) });
+        }
+        return;
+    }
+
+    // ---- player ----
+    let id = +q.get('v') || ids[0], playing = true, t0 = performance.now(), paused = 0;
+    $('vid').value = id; cv.width = W; cv.height = H;
+    function tick(now) {
+        const t = playing ? ((now - t0) / 1000) % DB.VIDEOS[id].duration : paused;
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+        DB.frame(ctx, W, H, id, t);
+        if (playing) paused = t;
+        requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+    $('vid').onchange = e => { id = +e.target.value; t0 = performance.now(); };
+    $('restart').onclick = () => { t0 = performance.now(); playing = true; $('play').textContent = '⏸ থামান'; };
+    $('play').onclick = () => { playing = !playing; if (playing) t0 = performance.now() - paused * 1000; $('play').textContent = playing ? '⏸ থামান' : '▶ চালান'; };
+    let actx = null, playingSong = null;
+    $('sound').onclick = async () => {
+        actx = actx || new AudioContext();
+        if (playingSong) { try { playingSong.stop(); } catch (e) {} }
+        const buf = await DB.soundtrack(id), src = actx.createBufferSource();
+        src.buffer = buf; src.connect(actx.destination); src.start(); playingSong = src;
+        t0 = performance.now(); playing = true; $('play').textContent = '⏸ থামান';
+    };
+    $('render').onclick = async () => {
+        $('render').disabled = true;
+        try {
+            const blob = await renderMp4(id, p => msg('MP4 তৈরি হচ্ছে… ' + Math.round(p * 100) + '%'));
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName(id); a.click();
+            msg('তৈরি হয়েছে: ' + a.download);
+        } catch (e) { msg('হয়নি: ' + e.message); }
+        $('render').disabled = false;
+    };
+})();
+</script>
+</body>
+</html>

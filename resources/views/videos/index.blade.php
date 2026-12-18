@@ -30,7 +30,7 @@
     @if ($video->path)<video src="{{ route('videos.file', $video) }}#t=1" preload="metadata" muted></video>@else<span class="gone">ফাইল মোছা হয়েছে</span>@endif
     <div class="b"><strong>{{ $video->title }}</strong>
       <span class="muted">{{ $video->durationLabel() }} · {{ $video->sizeLabel() }}</span>
-      <div class="row" style="gap:.3rem;margin-top:.3rem">@foreach ($video->posts as $post)<span class="st {{ $post->status }}" title="{{ $post->channel->name }} – {{ $post->label() }}">{{ $post->channel->name }}</span>@endforeach</div>
+      <div class="row" style="gap:.3rem;margin-top:.3rem">@foreach ($video->posts as $post)<span class="st {{ $post->status }}" title="{{ $post->channel->name }} – {{ $post->label() }}">{{ $post->channel->platformName() }} · {{ $post->channel->name }}</span>@endforeach</div>
     </div>
   </a>
   @endforeach

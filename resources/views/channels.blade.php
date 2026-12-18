@@ -59,7 +59,7 @@
             <span class="pf {{ $channel->platform }}">{{ $channel->platform === 'youtube' ? 'YouTube চ্যানেল' : 'Facebook পেজ' }}</span>
             @if (! $channel->active)<span class="st">বন্ধ</span>@elseif ($problem === 'bad')<span class="st failed">সমস্যা</span>@elseif ($problem === 'warn')<span class="st draft">শিগগির আবার কানেক্ট</span>@else<span class="st published">চালু</span>@endif</div>
           <div class="muted ch-meta">
-            @if ($summary = $channel->slotSummary())<span>🕒 {{ $summary }}</span>@else<span class="warn-t">🕒 {{ $channel->slotTimes() ? "পোস্টের দিন বেছে নেওয়া হয়নি" : "পোস্টের সময় ঠিক করা হয়নি" }}</span>@endif
+            @if ($summary = $channel->slotSummary())<span>🕒 {{ $summary }}</span>@else<span class="warn-t">🕒 {{ $channel->slotTimes() ? "নিয়মিত পোস্টের দিন বেছে নেওয়া নেই" : "নিয়মিত পোস্টের সময় ঠিক করা নেই" }}</span>@endif
             <span>সামনে {{ $channel->upcoming_count }}টি · পোস্ট হয়েছে {{ $channel->published_count }}টি</span>
           </div>
         </div>

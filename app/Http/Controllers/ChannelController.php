@@ -13,10 +13,23 @@ use RuntimeException;
 
 class ChannelController extends Controller
 {
-    public function index(GoogleClient $google, FacebookClient $facebook)
+    public function index(Request $request, GoogleClient $google, FacebookClient $facebook)
     {
+        $all = Channel::withCount([
+            'posts',
+            'posts as upcoming_count' => fn ($q) => $q->whereIn('status', [...Post::RUNNING, Post::DRAFT]),
+            'posts as published_count' => fn ($q) => $q->where('status', Post::PUBLISHED),
+        ])->orderBy('platform')->orderBy('name')->get();
+        $client = (string) $request->query('client', '');
+        $shown = $client === '' ? $all : $all->filter(fn (Channel $channel) => $channel->clientName() === $client);
+
         return view('channels', [
-            'channels' => Channel::withCount('posts')->orderBy('brand')->orderBy('platform')->orderBy('name')->get(),
+            'all' => $all,
+            'groups' => $shown->groupBy(fn (Channel $channel) => $channel->clientName())->sortBy(fn ($list, $name) => [$name === Channel::NO_CLIENT ? 1 : 0, $name]),
+            'clients' => Channel::sortClients($all->map->clientName()),
+            'brands' => Channel::brands(),
+            'client' => $client,
+            'open' => (int) $request->query('open'),
             'google' => $google->configured(),
             'facebook' => $facebook->configured(),
         ]);
@@ -28,6 +41,8 @@ class ChannelController extends Controller
         if (! $client->configured()) {
             return redirect()->route('settings')->withErrors('আগে অ্যাপের আইডি ও সিক্রেট দিন।');
         }
+        $brand = trim((string) ($request->validate(['brand' => 'nullable|string|max:80'])['brand'] ?? ''));
+        $request->session()->put("oauth_{$provider}_brand", $brand);
         $request->session()->put("oauth_$provider", $state = Str::random(40));
 
         return redirect()->away($client->authUrl($state));
@@ -51,8 +66,18 @@ class ChannelController extends Controller
             return redirect()->route('channels.index')->withErrors($e->getMessage());
         }
 
-        return redirect()->route('channels.index')
-            ->with('ok', 'কানেক্ট হয়েছে: '.collect($channels)->pluck('name')->implode(', '));
+        // A Facebook connect returns every Page again, so only new or unsorted ones get the chosen client.
+        $brand = (string) $request->session()->pull("oauth_{$provider}_brand");
+        $added = collect($channels)->filter(fn (Channel $channel) => $channel->wasRecentlyCreated);
+        if ($brand !== '') {
+            collect($channels)->filter(fn (Channel $channel) => $channel->wasRecentlyCreated || ! $channel->brand)
+                ->each(fn (Channel $channel) => $channel->update(['brand' => $brand]));
+        }
+        $names = fn ($list) => collect($list)->pluck('name')->implode(', ');
+
+        return redirect()->route('channels.index')->with('ok', $added->isNotEmpty()
+            ? 'নতুন যোগ হয়েছে: '.$names($added).($added->count() < count($channels) ? '। আগেরগুলোর অনুমতিও নতুন করা হয়েছে।' : '')
+            : 'আগে থেকেই যোগ করা ছিল, অনুমতি নতুন করা হয়েছে: '.$names($channels));
     }
 
     public function update(Request $request, Channel $channel)
@@ -69,9 +94,11 @@ class ChannelController extends Controller
         $data['slot_times'] = collect(explode(',', (string) ($data['slot_times'] ?? '')))->map(fn ($time) => trim($time))->filter()
             ->map(fn ($time) => str_pad($time, 5, '0', STR_PAD_LEFT))->unique()->sort()->implode(',') ?: null;
         $data['slot_days'] = implode(',', $data['slot_days'] ?? []);
+        $data['brand'] = trim((string) ($data['brand'] ?? '')) ?: null;
         $channel->update($data + ['active' => $request->boolean('active')]);
 
-        return back()->with('ok', 'চ্যানেল সেভ হয়েছে।');
+        return redirect()->route('channels.index', array_filter(['client' => $request->input('client')]))
+            ->with('ok', "\"{$channel->name}\"-এর সেটিংস সেভ হয়েছে।");
     }
 
     public function playlists(Channel $channel, GoogleClient $google)

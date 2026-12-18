@@ -11,10 +11,23 @@ use Illuminate\Support\Facades\Storage;
 
 class VideoController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $channels = Channel::orderBy('platform')->orderBy('name')->get();
+        $pick = (string) $request->query('channel', '');
+        $ids = match (true) {
+            $pick === '' || $pick === 'none' => null,
+            str_starts_with($pick, 'c:') => $channels->filter(fn (Channel $channel) => $channel->clientName() === substr($pick, 2))->pluck('id'),
+            default => $channels->where('id', (int) $pick)->pluck('id'),
+        };
+
         return view('videos.index', [
-            'videos' => Video::where('status', 'ready')->with('posts.channel')->latest()->paginate(24),
+            'videos' => Video::where('status', 'ready')->with('posts.channel')
+                ->when($pick === 'none', fn ($q) => $q->doesntHave('posts'))
+                ->when($ids !== null, fn ($q) => $q->whereHas('posts', fn ($p) => $p->whereIn('channel_id', $ids)))
+                ->latest()->paginate(24)->withQueryString(),
+            'channels' => $channels->groupBy(fn (Channel $channel) => $channel->clientName())->sortBy(fn ($list, $name) => [$name === Channel::NO_CLIENT ? 1 : 0, $name]),
+            'pick' => $pick,
         ]);
     }
 

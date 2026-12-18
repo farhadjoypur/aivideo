@@ -22,9 +22,14 @@ class PostController extends Controller
         $from = $month->copy()->startOfWeek(Carbon::SATURDAY);
         $to = $month->copy()->endOfMonth()->endOfWeek(Carbon::FRIDAY);
 
+        $channels = Channel::orderBy('platform')->orderBy('name')->get();
+        $client = (string) $request->query('client', '');
+        $shown = $client === '' ? $channels : $channels->filter(fn (Channel $channel) => $channel->clientName() === $client);
+        $channel = $shown->firstWhere('id', (int) $request->query('channel'));
+
         $posts = Post::with(['channel', 'video'])
             ->whereBetween('scheduled_at', [$from, $to])
-            ->when($request->query('channel'), fn ($q, $id) => $q->where('channel_id', $id))
+            ->whereIn('channel_id', $channel ? [$channel->id] : $shown->pluck('id'))
             ->orderBy('scheduled_at')->get();
 
         return view('posts.index', [
@@ -32,7 +37,12 @@ class PostController extends Controller
             'from' => $from,
             'to' => $to,
             'days' => $posts->groupBy(fn (Post $post) => $post->scheduled_at->toDateString()),
-            'channels' => Channel::orderBy('name')->get(),
+            'count' => $posts->where('scheduled_at', '>=', $month)->where('scheduled_at', '<', $month->copy()->addMonth())->countBy('status'),
+            'channels' => $shown->groupBy(fn (Channel $channel) => $channel->clientName())->sortBy(fn ($list, $name) => [$name === Channel::NO_CLIENT ? 1 : 0, $name]),
+            'clients' => Channel::sortClients($channels->map->clientName()),
+            'client' => $client,
+            'channel' => $channel,
+            'filter' => array_filter(['client' => $client, 'channel' => $channel?->id]),
         ]);
     }
 

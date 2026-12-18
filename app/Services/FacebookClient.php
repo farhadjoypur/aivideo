@@ -30,6 +30,8 @@ class FacebookClient
             'redirect_uri' => route('oauth.callback', 'facebook'),
             'response_type' => 'code',
             'state' => $state,
+            // Shows the Page picker again, so a newly added Page can be ticked.
+            'auth_type' => 'rerequest',
         ];
         // Business-type apps use a login configuration instead of a scope list.
         if ($config = Setting::get('facebook_config_id')) {

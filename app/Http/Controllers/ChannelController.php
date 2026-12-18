@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Channel;
 use App\Models\Post;
 use App\Services\FacebookClient;
+use App\Services\ChannelStats;
 use App\Services\GoogleClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
@@ -78,6 +79,20 @@ class ChannelController extends Controller
         return redirect()->route('channels.index')->with('ok', $added->isNotEmpty()
             ? 'নতুন যোগ হয়েছে: '.$names($added).($added->count() < count($channels) ? '। আগেরগুলোর অনুমতিও নতুন করা হয়েছে।' : '')
             : 'আগে থেকেই যোগ করা ছিল, অনুমতি নতুন করা হয়েছে: '.$names($channels));
+    }
+
+    /** Reads followers and views again now, for one client's channels or for all. */
+    public function stats(Request $request, ChannelStats $stats)
+    {
+        @set_time_limit(300);
+        $client = (string) $request->input('client', '');
+        $channels = Channel::where('active', true)->get()
+            ->filter(fn (Channel $channel) => $client === '' || $channel->clientName() === $client);
+        $failed = $channels->reject(fn (Channel $channel) => $stats->refresh($channel))->pluck('name');
+
+        return redirect()->route('channels.index', array_filter(['client' => $client]))->with('ok', $failed->isEmpty()
+            ? 'সংখ্যাগুলো এইমাত্র আপডেট হয়েছে।'
+            : 'আপডেট হয়েছে, তবে এগুলোর সংখ্যা আনা যায়নি: '.$failed->implode(', '));
     }
 
     public function update(Request $request, Channel $channel)

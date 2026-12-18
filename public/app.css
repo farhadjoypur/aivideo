@@ -134,3 +134,14 @@ code{background:#eceeeb;border-radius:5px;padding:.1rem .4rem;overflow-wrap:anyw
 @media(max-width:620px){.choose{grid-template-columns:1fr}.ch-act{width:100%}}
 .cal a .cn{display:block;font-size:.72rem;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
 .filters select{width:auto;min-width:200px;max-width:100%;margin:0}.filters strong{margin-right:.2rem}
+
+/* Channel numbers */
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:0 0 1rem}
+.totals>div{background:var(--card,#fff);border:1px solid var(--line,#e3e8ea);border-radius:14px;padding:.8rem 1rem}
+.totals b{display:block;font-size:clamp(1.15rem,4vw,1.6rem);line-height:1.2}
+.totals span{color:var(--soft);font-size:.85rem}
+.ch-stats{display:flex;flex-wrap:wrap;gap:.35rem .5rem;margin-top:.45rem}
+.ch-stats span{background:var(--tint);border-radius:999px;padding:.15rem .65rem;font-size:.86rem}
+.ch-last{margin:.4rem 0 0;font-size:.88rem}
+.ch-last a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.ch-upd{margin:.25rem 0 0;font-size:.78rem;color:var(--soft)}

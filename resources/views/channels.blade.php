@@ -5,8 +5,22 @@
 <div class="head">
   <div><h1>চ্যানেল ও পেজ</h1>
     @if ($all->isNotEmpty())<p class="muted">{{ $youtubeCount }}টি YouTube চ্যানেল · {{ $all->count() - $youtubeCount }}টি Facebook পেজ @if ($named = $clients->reject(fn ($c) => $c === \App\Models\Channel::NO_CLIENT)->count()) · {{ $named }}টি ক্লায়েন্ট @endif</p>@endif</div>
-  <button class="btn big" type="button" data-open="add">+ নতুন যোগ করুন</button>
+  <div class="row" style="gap:.5rem">
+    @if ($all->isNotEmpty())<form method="post" action="{{ route('channels.stats') }}">@csrf<input type="hidden" name="client" value="{{ $client }}">
+      <button class="btn alt" title="ফলোয়ার, ভিডিও আর ভিউয়ের সংখ্যা নিজে থেকে প্রতি ঘণ্টায় আপডেট হয়">↻ সংখ্যা আপডেট করুন</button></form>@endif
+    <button class="btn big" type="button" data-open="add">+ নতুন যোগ করুন</button>
+  </div>
 </div>
+@php($statsOf = $all->mapWithKeys(fn ($c) => [$c->id => \App\Services\ChannelStats::get($c)]))
+@php($shownIds = $groups->flatten()->pluck('id'))
+@php($totalFollowers = $shownIds->sum(fn ($id) => $statsOf[$id]['followers'] ?? 0))
+@if ($totalFollowers > 0)
+<div class="totals">
+  <div><b>{{ \App\Services\ChannelStats::short($totalFollowers) }}</b><span>মোট ফলোয়ার ও সাবস্ক্রাইবার</span></div>
+  <div><b>{{ \App\Services\ChannelStats::short($shownIds->sum(fn ($id) => $statsOf[$id]['videos'] ?? 0)) }}</b><span>মোট ভিডিও</span></div>
+  <div><b>{{ \App\Services\ChannelStats::short($shownIds->sum(fn ($id) => $statsOf[$id]['photos'] ?? 0)) }}</b><span>Facebook-এ মোট ছবি</span></div>
+</div>
+@endif
 @if (! $google || ! $facebook)<div class="note warn">{{ ! $google && ! $facebook ? 'Google ও Facebook' : (! $google ? 'Google' : 'Facebook') }} অ্যাপের আইডি ও সিক্রেট এখনো দেওয়া হয়নি। <a href="{{ route('settings') }}">সেটিংসে দিন</a></div>@endif
 
 <dialog id="add" class="modal" aria-labelledby="add-title">
@@ -62,6 +76,24 @@
             @if ($summary = $channel->slotSummary())<span>🕒 {{ $summary }}</span>@else<span class="warn-t">🕒 {{ $channel->slotTimes() ? "নিয়মিত পোস্টের দিন বেছে নেওয়া নেই" : "নিয়মিত পোস্টের সময় ঠিক করা নেই" }}</span>@endif
             <span>সামনে {{ $channel->upcoming_count }}টি · পোস্ট হয়েছে {{ $channel->published_count }}টি</span>
           </div>
+          @php($st = $statsOf[$channel->id] ?? null)
+          @php($n = fn ($v) => \App\Services\ChannelStats::short($v))
+          @php($yt = $channel->platform === 'youtube')
+          @if ($st && isset($st['videos']))
+          <div class="ch-stats">
+            <span><b>{{ $st['followers'] === null ? 'লুকানো' : $n($st['followers']) }}</b> {{ $yt ? 'সাবস্ক্রাইবার' : 'ফলোয়ার' }}</span>
+            <span><b>{{ $n($st['videos']) }}{{ ! empty($st['videos_more']) ? '+' : '' }}</b> ভিডিও</span>
+            @if ($yt)<span><b>{{ $n($st['views']) }}</b> মোট ভিউ</span>@else<span><b>{{ $n($st['photos']) }}{{ ! empty($st['photos_more']) ? '+' : '' }}</b> ছবি</span>@endif
+          </div>
+          @if ($last = $st['last'])
+          <p class="ch-last">শেষ ভিডিও: @if ($last['url'])<a href="{{ $last['url'] }}" target="_blank" rel="noopener">{{ \Illuminate\Support\Str::limit($last['title'] ?: 'ভিডিও', 60) }}</a>@else{{ \Illuminate\Support\Str::limit($last['title'] ?: 'ভিডিও', 60) }}@endif
+            — @if ($last['views'] === null)<span class="muted">ভিউ দেখতে Facebook-এর একটা অনুমতি লাগবে</span>@else<b>{{ $n($last['views']) }}</b> ভিউ @endif
+            @if (isset($last['likes']))· {{ $n($last['likes']) }} লাইক @endif @if (isset($last['comments']))· {{ $n($last['comments']) }} কমেন্ট @endif</p>
+          @endif
+          <p class="ch-upd">@if (! empty($st['error']))<span class="warn-t">{{ $st['error'] }}</span> · @endif আপডেট: {{ \Illuminate\Support\Carbon::createFromTimestamp($st['at'] ?? $st['tried'] ?? time())->timezone(config('app.timezone'))->format('d/m h:i A') }}</p>
+          @elseif ($channel->active)
+          <p class="ch-upd">{{ $st ? $st['error'] : 'ফলোয়ার আর ভিউয়ের সংখ্যা কয়েক মিনিটের মধ্যে আসবে।' }}</p>
+          @endif
         </div>
         <div class="row ch-act">
           <a class="btn alt sm" href="{{ route('posts.index', ['channel' => $channel->id]) }}">শিডিউল দেখুন</a>

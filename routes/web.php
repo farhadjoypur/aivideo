@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
 
     Route::get('/channels', [ChannelController::class, 'index'])->name('channels.index');
+    Route::post('/channels/stats', [ChannelController::class, 'stats'])->name('channels.stats');
     Route::put('/channels/{channel}', [ChannelController::class, 'update'])->name('channels.update');
     Route::post('/channels/{channel}/playlists', [ChannelController::class, 'playlists'])->name('channels.playlists');
     Route::delete('/channels/{channel}', [ChannelController::class, 'destroy'])->name('channels.destroy');

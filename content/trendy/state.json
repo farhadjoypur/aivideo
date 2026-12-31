@@ -1,0 +1,40 @@
+{
+    "1": {
+        "video": 88,
+        "chunk": 8388608,
+        "offset": 114623842,
+        "done": true,
+        "facebook": "2026-12-31 14:00 post 195",
+        "youtube": "2026-12-31 14:00 post 196",
+        "cover": true
+    },
+    "2-old": {
+        "video": 89,
+        "chunk": 8388608,
+        "offset": 95710289,
+        "done": true,
+        "facebook": "2027-01-01 10:00 post 197",
+        "youtube": "2027-01-01 10:00 post 198",
+        "cover": true,
+        "note": "first version, posts 197 and 198 deleted"
+    },
+    "2-old2": {
+        "video": 90,
+        "chunk": 8388608,
+        "offset": 195184216,
+        "done": true,
+        "cover": true,
+        "facebook": "2027-01-01 10:00 post 199",
+        "youtube": "2027-01-01 10:00 post 200",
+        "note": "second version, posts 199 and 200 deleted"
+    },
+    "2": {
+        "video": 91,
+        "chunk": 8388608,
+        "offset": 195204970,
+        "done": true,
+        "cover": true,
+        "facebook": "2027-01-01 10:00 post 201",
+        "youtube": "2027-01-01 10:00 post 202"
+    }
+}

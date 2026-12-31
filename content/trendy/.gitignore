@@ -1,0 +1,5 @@
+out/*
+!out/v?-time.json
+!out/v?-cover.jpg
+geo/raw.geojson
+php*.log

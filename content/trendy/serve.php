@@ -1,0 +1,5 @@
+<?php // php -S 127.0.0.1:8017 serve.php : this folder for the render page; POST /save?name= writes into out/. Only for this computer.
+$root=str_replace('\\','/',__DIR__);$path=rawurldecode(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH));
+if($path==='/save'&&$_SERVER['REQUEST_METHOD']==='POST'){$n=basename($_GET['name']??'');if(!preg_match('/^[a-z0-9._-]+\.(mp4|txt|jpg)$/i',$n)){http_response_code(400);exit;}$f=fopen("$root/out/$n.part",'wb');stream_copy_to_stream(fopen('php://input','rb'),$f);fclose($f);@unlink("$root/out/$n");rename("$root/out/$n.part","$root/out/$n");echo 'ok';return true;}
+$f=realpath($root.($path==='/'?'/index.html':$path));if(!$f||!str_starts_with(str_replace('\\','/',$f),$root.'/')||!is_file($f)){http_response_code(404);exit('not found');}
+$t=['html'=>'text/html; charset=utf-8','js'=>'text/javascript; charset=utf-8','json'=>'application/json','mp4'=>'video/mp4','jpg'=>'image/jpeg','mp3'=>'audio/mpeg'];header('Content-Type: '.($t[pathinfo($f,PATHINFO_EXTENSION)]??'application/octet-stream'));header('Cache-Control: no-store');readfile($f);return true;

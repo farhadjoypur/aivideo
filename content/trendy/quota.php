@@ -1,0 +1,2 @@
+<?php foreach (file(dirname(__DIR__,2).'/.env', FILE_IGNORE_NEW_LINES) as $l) if (preg_match('/^([A-Z_]+)=(.*)$/',$l,$m)) $env[$m[1]]=trim($m[2]," \"'");
+$c=curl_init('https://api.elevenlabs.io/v1/user/subscription');curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_HTTPHEADER=>['xi-api-key: '.$env['ELEVENLABS_API_KEY']]]);$j=json_decode(curl_exec($c),1);echo ($j['character_count']??'?').' / '.($j['character_limit']??json_encode($j)),"\n",$env['ELEVENLABS_MODEL'],"\n";

@@ -1,0 +1,11 @@
+<?php // (sizes Commons allows: 1920 or 1280; originals give 429) php pics.php <list.json>  : list = {short: "File:…"}; asks Commons once for licence, author, page of all, then downloads a 1920 px copy of each into img/ and writes credits.json
+$list=json_decode(file_get_contents($argv[1]),1);$cred=is_file('credits.json')?json_decode(file_get_contents('credits.json'),1):[];
+$ua=[CURLOPT_RETURNTRANSFER=>1,CURLOPT_USERAGENT=>'NewsDocuHelper/1.0',CURLOPT_TIMEOUT=>60,CURLOPT_FOLLOWLOCATION=>1];
+foreach(array_chunk($list,40,true) as $part){$c=curl_init('https://commons.wikimedia.org/w/api.php');curl_setopt_array($c,$ua+[CURLOPT_POSTFIELDS=>http_build_query(['action'=>'query','format'=>'json','redirects'=>1,'prop'=>'imageinfo','titles'=>implode('|',$part),'iiprop'=>'url|extmetadata|size','iiurlwidth'=>1920,'iiextmetadatafilter'=>'LicenseShortName|LicenseUrl|Artist|DateTimeOriginal|ImageDescription|Restrictions'])]);
+$j=json_decode(curl_exec($c),1);if(!isset($j['query']))exit('no answer '.curl_getinfo($c,CURLINFO_HTTP_CODE)."\n");$map=[];foreach(array_merge($j['query']['normalized']??[],$j['query']['redirects']??[]) as $n)$map[$n['from']]=$n['to'];
+$by=[];foreach($j['query']['pages'] as $p)$by[$p['title']]=$p;
+foreach($part as $k=>$t){$t2=$map[$t]??$t;$t2=$map[$t2]??$t2;$p=$by[$t2]??null;if(!$p||!isset($p['imageinfo'])){echo "MISSING $k $t\n";continue;}
+$i=$p['imageinfo'][0];$m=$i['extmetadata'];$s=fn($x,$n=90)=>trim(mb_substr(preg_replace('/\s+/',' ',html_entity_decode(strip_tags($m[$x]['value']??''))),0,$n));
+$cred[$k]=['title'=>substr($p['title'],5),'license'=>$s('LicenseShortName'),'artist'=>$s('Artist'),'date'=>$s('DateTimeOriginal',30),'about'=>$s('ImageDescription',160),'page'=>$i['descriptionurl'],'src'=>$i['thumburl']??$i['url']];echo "$k | {$cred[$k]['license']} | {$cred[$k]['artist']} | {$cred[$k]['date']} | {$cred[$k]['about']}\n";
+if(!is_file("img/$k.jpg")){$d=curl_init($cred[$k]['src']);curl_setopt_array($d,$ua);$b=curl_exec($d);$h=curl_getinfo($d,CURLINFO_HTTP_CODE);if($h==200)file_put_contents("img/$k.jpg",$b);else echo "  download HTTP $h\n";usleep(2200000);}}}
+file_put_contents('credits.json',json_encode($cred,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES));

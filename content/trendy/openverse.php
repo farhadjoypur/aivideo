@@ -1,0 +1,4 @@
+<?php // php openverse.php words... : openly licensed pictures (Openverse index) with licence, author and page
+$mh=curl_multi_init();$hs=[];foreach(array_slice($argv,1) as $w){$c=curl_init('https://api.openverse.org/v1/images/?'.http_build_query(['q'=>$w,'page_size'=>7,'license'=>'cc0,pdm,by,by-sa']));curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_TIMEOUT=>25,CURLOPT_USERAGENT=>'NewsDocuHelper/1.0']);curl_multi_add_handle($mh,$c);$hs[$w]=$c;}
+do{curl_multi_exec($mh,$r);curl_multi_select($mh);}while($r);
+foreach($hs as $w=>$c){echo "## $w ".curl_getinfo($c,CURLINFO_HTTP_CODE)."\n";$j=json_decode(curl_multi_getcontent($c),1);foreach($j['results']??[] as $p)echo mb_substr($p['title'],0,60)." | $p[width]x$p[height] | $p[license] $p[license_version] | ".mb_substr($p['creator']??'',0,25)." | ".strtok($p['url'],'?')."\n";}

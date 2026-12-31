@@ -1,0 +1,4 @@
+<?php // cuts the Natural Earth countries (public domain) to small outlines for the maps → geo.js
+ini_set('memory_limit','600M');$j=json_decode(file_get_contents('geo/raw.geojson'),1);$views=['cuba'=>[-100,8,-58,40],'near'=>[-100,8,-58,40],'bd'=>[72,14,102,36]];$o=[];
+foreach(['cuba','bd'] as $w){[$a,$b,$c,$d]=$views[$w];foreach($j['features'] as $f){$g=$f['geometry'];$ps=$g['type']==='Polygon'?[$g['coordinates']]:$g['coordinates'];foreach($ps as $p){$r=$p[0];$xs=array_column($r,0);$ys=array_column($r,1);if(max($xs)<$a||min($xs)>$c||max($ys)<$b||min($ys)>$d)continue;$o[$w][]=[$f['properties']['ISO_A3_EH']??$f['properties']['ADM0_A3'],array_map(fn($q)=>[round($q[0],3),round($q[1],3)],$r)];}}}
+file_put_contents('geo.js','window.GEO='.json_encode($o).";\n");echo round(filesize('geo.js')/1024)," KB\n";

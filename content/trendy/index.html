@@ -1,0 +1,17 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>trendy</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@500;600;700&display=block">
+<style>body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="cv"></canvas>
+<script src="geo.js"></script><script src="draw.js"></script><script src="cover.js"></script><script>
+(async()=>{const q=new URLSearchParams(location.search),n=+q.get('v')||1,name=q.get('save'),err=async e=>{await fetch('/save?name=error-'+(name||'x')+'.txt',{method:'POST',body:String(e&&e.stack||e)})};
+try{const T=await(await fetch(`out/v${n}-time.json`)).json(),V=await(await fetch(`v${n}.json`)).json(),C=await(await fetch('credits.json')).json();
+await Promise.all(['800 80px "Baloo Da 2"','700 40px "Baloo Da 2"','600 40px "Baloo Da 2"','500 40px "Hind Siliguri"','600 40px "Hind Siliguri"','700 40px "Hind Siliguri"'].map(f=>document.fonts.load(f,'কখগ ক্ষ abc ১২')));await document.fonts.ready;
+const D=await makeDraw(T,V,C);const cv=document.getElementById('cv'),W=1920,H=1080;
+if(q.get('sheet')){const ts=q.get('sheet').split(',').map(Number),c=+q.get('cols')||4,s=+q.get('q')||.25,w=W*s,h=H*s;cv.width=w*c;cv.height=h*Math.ceil(ts.length/c);const x=cv.getContext('2d'),t=document.createElement('canvas');t.width=W;t.height=H;const tc=t.getContext('2d');x.imageSmoothingQuality='high';ts.forEach((a,i)=>{D.frame(tc,a);x.drawImage(t,(i%c)*w,Math.floor(i/c)*h,w,h)});const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.88));await fetch('/save?name='+name,{method:'POST',body:b});return}
+if(q.get('cover')){cv.width=1280;cv.height=720;const t=document.createElement('canvas');t.width=W;t.height=H;await makeCover(t.getContext("2d"),V);cv.getContext('2d').drawImage(t,0,0,1280,720);const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));await fetch('/save?name='+name,{method:'POST',body:b});return}
+const FPS=25,total=Math.round(T.end*FPS),p=+q.get('part')||0,of=+q.get('of')||1,cut=i=>Math.round(total*i/of/50)*50,a=cut(p),z=Math.min(p===of-1?total:cut(p+1),q.get('n')?a+ +q.get('n'):1e9);
+const{Muxer,ArrayBufferTarget}=await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5/build/mp4-muxer.mjs');const mux=new Muxer({target:new ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},fastStart:'in-memory'});let bad=null;
+const enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>bad=e});enc.configure({codec:'avc1.640032',width:W,height:H,bitrate:6e6,framerate:FPS,latencyMode:'quality',hardwareAcceleration:'prefer-software'});
+const w=document.createElement('canvas');w.width=W;w.height=H;const c=w.getContext('2d',{willReadFrequently:true});let last=null;const br=()=>new Promise(r=>{const m=new MessageChannel();m.port1.onmessage=()=>r();m.port2.postMessage(0)});
+for(let i=a;i<z;i++){if(bad)throw bad;const ky=D.key(i/FPS);if(!ky||ky!==last)D.frame(c,i/FPS);last=ky;const f=new VideoFrame(w,{timestamp:Math.round((i-a)*1e6/FPS),duration:4e4});enc.encode(f,{keyFrame:(i-a)%50===0});f.close();while(enc.encodeQueueSize>4)await br();if(i%25===0){await br();if((i-a)%250===0)fetch('/save?name=progress-'+p+'.txt',{method:'POST',body:`${i-a}/${z-a}`})}}
+await enc.flush();mux.finalize();await fetch('/save?name='+name,{method:'POST',body:new Blob([mux.target.buffer])})}catch(e){await err(e)}})();
+</script></body></html>

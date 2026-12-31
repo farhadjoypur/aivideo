@@ -1,0 +1,21 @@
+<?php
+/* php upload.php <n> show                     texts and their length (nothing is sent)
+   php upload.php <n> send                     video + cover to the live site (once; live id kept in state.json)
+   php upload.php <n> plan "2026-12-31 14:00"  one post on each of the two channels (once)  */
+$n=(int)$argv[1];$do=$argv[2]??'show';chdir(__DIR__);const CH=['facebook'=>[23,'Joypurnews.com'],'youtube'=>[26,'TrendyBD']];
+$m=json_decode(file_get_contents("meta-$n.json"),1);$cr=json_decode(file_get_contents('credits.json'),1);$v=json_decode(file_get_contents("v$n.json"),1);
+$used=[];foreach($v['scenes'] as $s)foreach($s['v'] as [,$x])foreach([$x,$x['a']??0,$x['b']??0] as $z)if(is_array($z)&&isset($z['k']))$used[$z['k']]=1;$used[$v['cover']['k']]=1;
+$cc=[];$pd=[];foreach(array_keys($used) as $k){$c=$cr[$k];$who=trim(preg_replace('/This is a.*$|^Desconhecido$|Unknown author.*$/','',$c['artist']));if(preg_match('/public domain|cc0/i',$c['license'])){if($who)$pd[$who]=1;}else$cc["\"".preg_replace('/\.\w+$/','',$c['title'])."\", $who, $c[license]"]=1;}
+$pics="ছবি (Wikimedia Commons, কিছু ছবি কাটা বা ছোট করা):\n".implode("\n",array_keys($cc))."\nPublic domain: ".implode(', ',array_keys($pd)).($n==1||$n==2?"\nমানচিত্র: Natural Earth":'');
+$src="সূত্র:\n".implode("\n",$m['sources']);$text=['youtube'=>"$m[text]\n\n$src\n\n$pics\n\n$m[note]\n\n$m[hash]",'facebook'=>"$m[text]\n\n$src\n\n$pics\n\n$m[note]\n\n$m[hash]"];
+if($do==='show'){echo $m['title'],' (',mb_strlen($m['title']),")\n\n",$text['youtube'],"\n\nbytes ",strlen($text['youtube']),"\n";exit;}
+foreach(file('../../.env',FILE_IGNORE_NEW_LINES) as $l)if(preg_match('/^([A-Z_]+)=(.*)$/',$l,$q))$env[$q[1]]=trim($q[2]," \"'");$base=rtrim($env['STUDIO_SERVER_URL'],'/').'/api/studio';
+function api($u,$b=null,$t='json'){global $env;$h=['Authorization: Bearer '.$env['STUDIO_SERVER_TOKEN'],'Accept: application/json'];if($b!==null&&$t==='json'){$h[]='Content-Type: application/json';$b=json_encode($b,JSON_UNESCAPED_UNICODE);}if($t==='raw')$h[]='Content-Type: application/octet-stream';$c=curl_init($u);curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_TIMEOUT=>300,CURLOPT_HTTPHEADER=>$h]+($b===null?[]:[CURLOPT_POST=>1,CURLOPT_POSTFIELDS=>$b]));$o=curl_exec($c);$code=curl_getinfo($c,CURLINFO_HTTP_CODE);if($o===false)throw new RuntimeException('connection: '.curl_error($c));$j=json_decode($o,true);if($code<200||$code>299||!is_array($j))throw new RuntimeException("HTTP $code ".mb_substr(strip_tags($o),0,300));return $j;}
+$st=is_file('state.json')?json_decode(file_get_contents('state.json'),1):[];$save=function($k,$x)use(&$st,$n){$st[$n][$k]=$x;file_put_contents('state.json',json_encode($st,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE));};
+if($do==='send'){if(empty($st[$n]['done'])){$p="out/v$n.mp4";$size=filesize($p);$d=(int)round((float)shell_exec("ffprobe -v error -show_entries format=duration -of csv=p=0 $p"));
+ if(empty($st[$n]['video'])){$r=api("$base/upload",['name'=>"trendy-$n-$v[slug].mp4",'size'=>$size,'title'=>$m['title'],'description'=>$text['youtube'],'tags'=>$m['tags'],'is_ai'=>true,'duration'=>$d,'width'=>1920,'height'=>1080]);$save('video',$r['id']);$save('chunk',$r['chunk']);$save('offset',0);}
+ $id=$st[$n]['video'];$f=fopen($p,'rb');$o=$st[$n]['offset'];$try=0;while($o<$size){fseek($f,$o);try{$new=api("$base/upload/$id/chunk?offset=$o",fread($f,$st[$n]['chunk']),'raw')['offset'];}catch(RuntimeException $e){if(!str_starts_with($e->getMessage(),'connection')||++$try>4)throw $e;$new=$o;}if($new>$o)$try=0;$o=$new;$save('offset',$o);}
+ api("$base/upload/$id/finish",[]);$save('done',true);echo "live video $id\n";}
+ if(empty($st[$n]['cover'])){api("$base/videos/{$st[$n]['video']}/thumbnail",['thumbnail'=>new CURLFile("out/v$n-cover.jpg",'image/jpeg')],'form');$save('cover',true);echo "cover sent\n";}}
+if($do==='plan'){$time=str_replace(' ','T',$argv[3]);$have=array_column(api("$base/channels"),null,'id');foreach(CH as $pf=>[$cid,$name]){if(!empty($st[$n][$pf])){echo "$pf already: {$st[$n][$pf]}\n";continue;}$c=$have[$cid]??exit("channel $cid missing\n");if($c['platform']!==$pf||$c['name']!==$name)exit("channel $cid is not $name\n");
+ $r=api("$base/videos/{$st[$n]['video']}/posts",['channels'=>[$cid],'time'=>$time,'description'=>$text[$pf]]);$save($pf,"$argv[3] post ".implode(',',$r['posts']));echo "$pf {$st[$n][$pf]}\n";}}
